@@ -24,7 +24,7 @@ export default function Guest({ children }) {
                 <div className="mb-6 animate-fade-in-down">
                     <Link href="/">
                         {/* Logo Putih */}
-                        <img src={logoKelarin} className="w-20 h-20 fill-current text-white drop-shadow-lg" alt="Logo" />
+                        <img src={logoKelarin} className="w-20 h-20 invert" alt="Logo" />
                     </Link>
                 </div>
 
