@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, usePage, useForm, router } from '@inertiajs/react';
 import Dropdown from '@/Components/Dropdown';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink';
@@ -12,9 +12,32 @@ import ReminderManager from '@/Components/ReminderManager'
 import Swal from 'sweetalert2'; 
 import logoKelarin from '../../images/kelarinlogo.svg'; 
 
-export default function Authenticated({ user, header, children, categories = [], currentCategoryId = null }) {    const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
+export default function Authenticated({ header, children, categories: daftarProject, currentCategoryId = null }) {    const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-    const { url } = usePage();
+    const { url, props } = usePage();
+    // Dari data bersama, karena halaman Profile tidak mengirim `user`.
+    const { user } = props.auth;
+    const categories = daftarProject ?? props.categories ?? [];
+
+    // Di HP sidebar menjadi laci yang dibuka dari tombol menu di header.
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const menuButton = useRef(null);
+    const closeButton = useRef(null);
+    const closeMenu = () => {
+        setIsMenuOpen(false);
+        menuButton.current?.focus();
+    };
+    useEffect(() => {
+        if (!isMenuOpen) return;
+        // Laci yang masih tersembunyi tidak bisa difokus, jadi tunggu sampai mulai bergeser.
+        const timer = setTimeout(() => closeButton.current?.focus(), 50);
+        const onKeyDown = (e) => e.key === 'Escape' && closeMenu();
+        window.addEventListener('keydown', onKeyDown);
+        return () => {
+            clearTimeout(timer);
+            window.removeEventListener('keydown', onKeyDown);
+        };
+    }, [isMenuOpen]);
     const [showUserMenu, setShowUserMenu] = useState(false);
     
     // --- 🔥 LOGIC TEMA (AUTO SINKRON DATABASE) ---
@@ -46,7 +69,7 @@ export default function Authenticated({ user, header, children, categories = [],
     const [isCatModalOpen, setIsCatModalOpen] = useState(false);
     const { data, setData, post, patch, processing, reset, errors, clearErrors } = useForm({ name: '' });
 
-    const openCreateModal = () => { clearErrors(); reset(); setEditingCategory(null); setIsCatModalOpen(true); };
+    const openCreateModal = () => { setIsMenuOpen(false); clearErrors(); reset(); setEditingCategory(null); setIsCatModalOpen(true); };
     const openEditModal = (cat) => { clearErrors(); setData('name', cat.name); setEditingCategory(cat); setIsCatModalOpen(true); };
     const submitCategory = (e) => { e.preventDefault(); if (editingCategory) { patch(route('categories.update', editingCategory.id), { onSuccess: () => setIsCatModalOpen(false) }); } else { post(route('categories.store'), { onSuccess: () => setIsCatModalOpen(false) }); } };
 
@@ -70,6 +93,7 @@ export default function Authenticated({ user, header, children, categories = [],
     const SidebarLink = ({ href, active, icon, label, badge = null, onDelete = null, onEdit = null }) => (
             <Link 
                 href={href} 
+                onClick={() => setIsMenuOpen(false)}
                 title={!isSidebarOpen ? label : ''} 
                 className={`group flex items-center py-3 mb-1 font-medium rounded-xl transition-all duration-200 relative ${isSidebarOpen ? 'px-4 justify-between' : 'justify-center px-2'} ${active ? 'bg-purple-50 text-purple-700 font-bold dark:bg-purple-900/20 dark:text-purple-300' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-200'}`}
             >
@@ -84,7 +108,7 @@ export default function Authenticated({ user, header, children, categories = [],
                     <div className="flex items-center gap-1">
                         {badge > 0 && (<span className={`text-[10px] py-0.5 px-2 rounded-full font-bold transition-opacity ${active ? 'bg-purple-200 text-purple-700 dark:bg-purple-800 dark:text-purple-200' : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400'} group-hover:hidden`}>{badge}</span>)}
                         {(onEdit || onDelete) && (
-                            <div className="hidden group-hover:flex items-center bg-white/50 dark:bg-gray-800/50 backdrop-blur-sm rounded-md">
+                            <div className="hidden group-hover:flex [@media(hover:none)]:flex items-center bg-white/50 dark:bg-gray-800/50 backdrop-blur-sm rounded-md">
                                 {onEdit && (<button onClick={(e) => { e.preventDefault(); onEdit(); }} className="p-1 text-gray-400 hover:text-blue-500 transition" title="Ganti Nama">✏️</button>)}
                                 {onDelete && (<button onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(e); }} className="p-1 text-gray-400 hover:text-red-500 transition" title="Hapus Project">❌</button>)}
                             </div>
@@ -96,15 +120,16 @@ export default function Authenticated({ user, header, children, categories = [],
 
     return (
         <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex transition-colors duration-300 ease-in-out">
-            <aside className={`bg-white dark:bg-gray-800 border-r border-gray-100 dark:border-gray-700 hidden md:flex flex-col fixed h-full z-30 transition-all duration-300 ease-in-out ${isSidebarOpen ? 'w-64' : 'w-20'}`}>
+            {isMenuOpen && <div className="fixed inset-0 z-[105] touch-none bg-black/60 md:hidden" onClick={closeMenu} />}
+            <aside className={`bg-white dark:bg-gray-800 border-r border-gray-100 dark:border-gray-700 flex flex-col fixed h-dvh z-[110] md:z-30 transition-all duration-300 ease-in-out ${isMenuOpen ? '' : 'invisible -translate-x-full md:visible md:transform-none'} ${isSidebarOpen ? 'w-72 md:w-64' : 'w-20'}`}>
                 {/* Header Sidebar */}
                 <div className={`h-16 flex items-center border-b border-gray-100 dark:border-gray-700 transition-all ${isSidebarOpen ? 'px-6 justify-between' : 'justify-center'}`}>
-                    <Link href="/" className="flex items-center gap-2 overflow-hidden"><img src={logoKelarin} alt="Logo" className="w-8 h-8 object-contain shrink-0" /><span className={`text-xl font-bold text-gray-800 dark:text-white tracking-tight whitespace-nowrap transition-all duration-300 ${isSidebarOpen ? 'opacity-100 w-auto' : 'opacity-0 w-0 hidden'}`}>Kelarin<span className="text-purple-600">.</span></span></Link>
-                    {isSidebarOpen && (<button onClick={() => setIsSidebarOpen(false)} className="text-gray-400 hover:text-purple-600 transition"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5"><path fillRule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clipRule="evenodd" /></svg></button>)}
+                    <Link href="/" className="flex items-center gap-2 overflow-hidden"><img src={logoKelarin} alt="Logo" className="w-8 h-8 object-contain shrink-0 dark:invert" /><span className={`text-xl font-bold text-gray-800 dark:text-white tracking-tight whitespace-nowrap transition-all duration-300 ${isSidebarOpen ? 'opacity-100 w-auto' : 'opacity-0 w-0 hidden'}`}>Kelarin<span className="text-purple-600">.</span></span></Link>
+                    {isSidebarOpen && (<button ref={closeButton} onClick={() => (isMenuOpen ? closeMenu() : setIsSidebarOpen(false))} aria-label="Tutup menu" className="-mr-3 grid h-11 w-11 place-items-center text-gray-400 hover:text-purple-600 transition"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5"><path fillRule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clipRule="evenodd" /></svg></button>)}
                 </div>
                 {!isSidebarOpen && (<div className="flex justify-center py-2 border-b border-gray-100 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700" onClick={() => setIsSidebarOpen(true)}><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5 text-gray-400"><path fillRule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clipRule="evenodd" /></svg></div>)}
 
-                <div className="p-3 space-y-1 flex-1 overflow-y-auto scrollbar-hide">
+                <div className="p-3 space-y-1 flex-1 overflow-y-auto overscroll-contain scrollbar-hide">
                     <div className={`text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 mt-2 transition-all ${isSidebarOpen ? 'px-4 opacity-100' : 'text-center opacity-0 hidden'}`}>Menu</div>
                     
                     <SidebarLink href={route('dashboard') + '?filter=inbox'} active={url.includes('filter=inbox') || (url === '/dashboard' && !url.includes('?'))} icon="📥" label="Inbox" />
@@ -152,8 +177,13 @@ export default function Authenticated({ user, header, children, categories = [],
                 </div>
             </Modal>
             
-            <div className={`flex-1 flex flex-col transition-all duration-300 ${isSidebarOpen ? 'md:ml-64' : 'md:ml-20'}`}>
-                {header && (<header className="bg-white dark:bg-gray-800 shadow-sm sticky top-0 z-10 transition-colors duration-300"><div className="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8">{header}</div></header>)}
+            <div className={`flex-1 min-w-0 flex flex-col transition-all duration-300 ${isSidebarOpen ? 'md:ml-64' : 'md:ml-20'}`}>
+                {header && (<header className="bg-white dark:bg-gray-800 shadow-sm sticky top-0 z-10 transition-colors duration-300"><div className="max-w-7xl mx-auto flex items-center gap-2 py-4 px-4 sm:px-6 lg:px-8">
+                    <button ref={menuButton} type="button" onClick={() => setIsMenuOpen(true)} aria-label="Buka menu" aria-expanded={isMenuOpen} className="-my-2 -ml-3 grid h-11 w-11 shrink-0 place-items-center text-gray-600 dark:text-gray-300 md:hidden">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-6 w-6" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+                    </button>
+                    <div className="min-w-0 flex-1">{header}</div>
+                </div></header>)}
                 <main className="flex-1 pb-20"> 
                     {children}
                 </main>
